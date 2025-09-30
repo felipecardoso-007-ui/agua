@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Contador de Água Realista</title>
+<meta name="theme-color" content="#5eead4">
+<style>
+:root{
+  --bg:#0f1724;
+  --card:#0b1220;
+  --accent:#5eead4;
+  --accent2:#7c3aed;
+  --muted:#9aa4b2;
+  --soft:rgba(255,255,255,0.04);
+  --cup-h:280px;
+  --cup-w:160px;
+}
+*{box-sizing:border-box;font-family:Inter,sans-serif;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:linear-gradient(180deg,var(--bg),#08101a);color:#e6eef7}
+.wrap{height:100%;display:flex;align-items:center;justify-content:center;padding:0}
+.card{width:95%;max-width:400px;background:linear-gradient(180deg,var(--card),#06101a);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:16px;box-shadow:0 10px 30px rgba(2,6,23,0.6);max-height:95vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.card::-webkit-scrollbar{display:none}
+.meta-alcancada{box-shadow:0 0 25px rgba(0,150,255,0.6),0 10px 30px rgba(2,6,23,0.6);}
+.left{display:flex;flex-direction:column;align-items:center;gap:12px}
+.cup-container{position: relative;width: var(--cup-w);height: var(--cup-h);border-radius: 30px 30px 22px 22px;border: 2px solid rgba(255,255,255,0.12);overflow: hidden; background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(0,0,0,0.2));}
+.cup-info{display:flex;flex-direction:column;align-items:center;gap:4px}
+.cup-count{font-size:32px;font-weight:700}
+.muted{color:var(--muted);font-size:12px}
+.right{display:flex;flex-direction:column;gap:8px}
+h1{margin:0;font-size:20px;text-align:center}
+p.lead{margin:0;color:var(--muted);text-align:center;font-size:13px}
+.panel{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));padding:10px;border-radius:12px;display:flex;flex-direction:column;gap:8px}
+.big{font-size:24px;font-weight:700}
+.small{font-size:12px;color:var(--muted)}
+.controls{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+button{appearance:none;border:0;padding:14px 18px;border-radius:12px;font-weight:600;cursor:pointer;background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.02));color:inherit;font-size:14px}
+.btn-primary{background:linear-gradient(180deg,var(--accent),var(--accent2));color:#061219;box-shadow:0 8px 20px rgba(124,58,237,0.18)}
+.btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.04)}
+.progress-outer{height:12px;background:var(--soft);border-radius:10px;overflow:hidden;margin-top:4px}
+.progress-inner{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width 0.7s ease-in-out}
+input[type=number]{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:6px 8px;border-radius:8px;color:inherit;width:90px;text-align:center;font-size:13px}
+.meta-msg{font-size:13px;color:#5eead4;margin-top:4px;opacity:0;transition:opacity 0.5s;text-align:center}
+.meta-msg.show{opacity:1}
+footer{font-size:11px;color:var(--muted);margin-top:4px;text-align:center}
+.history{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));padding:10px;border-radius:12px;margin-top:8px;display:none;flex-direction:column;gap:6px;}
+.history.show{display:flex;}
+.history h2{font-size:14px;margin-bottom:6px;text-align:center;color:var(--muted)}
+.history-list{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.history-item{display:flex;flex-direction:column;gap:2px;cursor:pointer}
+.history-item:hover{background:rgba(255,255,255,0.04);border-radius:6px;padding:2px}
+.history-top{display:flex;justify-content:space-between}
+.history-bar-outer{height:8px;background:var(--soft);border-radius:6px;overflow:hidden}
+.history-bar-inner{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width 0.7s ease-in-out}
+.history-toggle{cursor:pointer;background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.02));padding:10px;border-radius:12px;text-align:center;font-weight:600;box-shadow:0 6px 18px rgba(2,6,23,0.4);transition:0.3s;}
+.history-toggle:hover{box-shadow:0 8px 25px rgba(2,6,23,0.6);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card" id="card">
+    <div class="left">
+      <div class="cup-container" id="cupContainer">
+        <canvas id="cupCanvas" width="160" height="280"></canvas>
+      </div>
+      <div class="cup-info">
+        <div class="cup-count" id="cupsLabel">0 copos</div>
+        <div class="muted">Cada copo = <strong id="cupSizeLabel">180 ml</strong></div>
+      </div>
+    </div>
+    <div class="right">
+      <h1>Contador de Água</h1>
+      <p class="lead">Registre seus copos de água diários. Salvo localmente.</p>
+      <div class="panel">
+        <div>
+          <div class="small">Total bruto</div>
+          <div class="big" id="totalMl">0 ml</div>
+          <div class="muted">Equivalente a <span id="totalLiters">0.00</span> L</div>
+          <div id="metaMsg" class="meta-msg">✔ Meta alcançada!</div>
+        </div>
+        <div class="small">Progresso</div>
+        <div class="progress-outer"><div id="progress" class="progress-inner"></div></div>
+        <div class="muted" style="text-align:right;font-size:12px;margin-top:2px"><span id="percent">0%</span> da meta</div>
+      </div>
+      <div class="controls">
+        <button id="addBtn" class="btn-primary">+ 1 copo</button>
+        <button id="removeBtn" class="btn-ghost">- 1 copo</button>
+        <button id="resetBtn" class="btn-ghost">Resetar dia</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+        <div><label class="small">Meta diária</label><input id="goalInput" type="number" min="300" step="100" value="2000"> ml</div>
+        <div><label class="small">Tamanho do copo</label><input id="cupSizeInput" type="number" min="50" step="10" value="180"> ml</div>
+      </div>
+      <div style="display:flex;justify-content:center;margin-top:4px">
+        <button id="saveGoal" class="btn-primary">Salvar meta</button>
+      </div>
+      <div class="history-toggle" id="toggleHistory">Ver Histórico</div>
+      <div class="history" id="historyList"></div>
+      <footer>Offline • Salvo no navegador • PWA Mobile</footer>
+    </div>
+  </div>
+</div>
+
+<script>
+// --- Estado ---
+let STORAGE_KEY='contador-agua-local';
+let canvas=document.getElementById('cupCanvas');
+let ctx=canvas.getContext('2d');
+let cupsLabel=document.getElementById('cupsLabel'),cupSizeLabel=document.getElementById('cupSizeLabel'),totalMlEl=document.getElementById('totalMl'),totalLitersEl=document.getElementById('totalLiters');
+let progressEl=document.getElementById('progress'),percentEl=document.getElementById('percent');
+let goalInput=document.getElementById('goalInput'),cupSizeInput=document.getElementById('cupSizeInput'),cardEl=document.getElementById('card'),metaMsg=document.getElementById('metaMsg');
+let addBtn=document.getElementById('addBtn'),removeBtn=document.getElementById('removeBtn'),resetBtn=document.getElementById('resetBtn'),saveGoalBtn=document.getElementById('saveGoal');
+let toggleHistory=document.getElementById('toggleHistory'),historyList=document.getElementById('historyList');
+
+function todayKey(){return new Date().toISOString().slice(0,10);}
+function load(){try{const r=localStorage.getItem(STORAGE_KEY);if(!r)return{date:todayKey(),cups:0,goal:2000,cupMl:180};const p=JSON.parse(r);return Object.assign({history:{}},p)}catch(e){return{date:todayKey(),cups:0,goal:2000,cupMl:180}}}
+function save(s){localStorage.setItem(STORAGE_KEY,JSON.stringify(s))}
+let state=load();state.cups=state.cups||0;state.goal=state.goal||2000;state.cupMl=state.cupMl||180;state.history=state.history||{};
+
+// --- Renderização ---
+function renderHistory(){
+  historyList.innerHTML='<h2>Histórico Diário</h2>';
+  Object.keys(state.history).sort().reverse().forEach(date=>{
+    const val=state.history[date];
+    const percent=Math.min(100,Math.round(val*state.cupMl/state.goal*100));
+    const item=document.createElement('div');
+    item.className='history-item';
+    item.innerHTML=`<div class="history-top"><span>${date}</span><span>${val} copo${val!==1?'s':''}</span></div>
+    <div class="history-bar-outer"><div class="history-bar-inner" style="width:${percent}%;"></div></div>`;
+    historyList.appendChild(item);
+  });
+}
+function render(){
+  const cups=state.cups,totalMl=cups*state.cupMl,goal=state.goal;
+  let percent=Math.min(100,Math.round(totalMl/goal*100));
+  cupsLabel.textContent=cups+' copo'+(cups!==1?'s':'');
+  cupSizeLabel.textContent=state.cupMl+' ml';
+  totalMlEl.textContent=totalMl+' ml';
+  totalLitersEl.textContent=(totalMl/1000).toFixed(2);
+  progressEl.style.width=percent+'%';
+  percentEl.textContent=percent+'%';
+  if(totalMl>=goal){cardEl.classList.add('meta-alcancada');metaMsg.classList.add('show');}
+  else{cardEl.classList.remove('meta-alcancada');metaMsg.classList.remove('show');}
+  renderHistory();
+  save(state);
+}
+
+// --- Controles ---
+function addCup(n=1){state.cups=Math.max(0,state.cups+n);render();}
+function removeCup(n=1){state.cups=Math.max(0,state.cups-n);render();}
+function resetDay(){if(state.cups>0) state.history[state.date]=state.cups; state.date=todayKey(); state.cups=0; render();}
+addBtn.addEventListener('click',()=>addCup(1));
+removeBtn.addEventListener('click',()=>removeCup(1));
+resetBtn.addEventListener('click',()=>{if(confirm('Resetar o contador de hoje?'))resetDay();});
+saveGoalBtn.addEventListener('click',()=>{state.goal=Number(goalInput.value)||state.goal; state.cupMl=Number(cupSizeInput.value)||state.cupMl; render(); alert('Meta diária salva e tamanho do copo atualizado!');});
+toggleHistory.addEventListener('click',()=>{historyList.classList.toggle('show');});
+(function init(){if(state.date!==todayKey()){state.history[state.date]=state.cups||0;state.date=todayKey();state.cups=0}goalInput.value=state.goal; cupSizeInput.value=state.cupMl; render();})();
+
+// --- Animação do copo ---
+let waveOffset1=0,waveOffset2=0,waveOffset3=0;
+function animate(){
+  const cups=state.cups,totalMl=cups*state.cupMl,goal=state.goal;
+  const heightPct=Math.min(100,totalMl/goal*100);
+  const fillHeight=canvas.height*(heightPct/100);
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // Fundo da água
+  ctx.fillStyle='rgba(94,234,212,0.3)';
+  ctx.fillRect(0,canvas.height-fillHeight,canvas.width,fillHeight);
+
+  // --- Desenhar ondas ---
+  function drawWave(offset,amp,color){
+    ctx.beginPath();
+    for(let x=0;x<=canvas.width;x++){
+      const y=Math.sin((x/canvas.width*2*Math.PI*2)+offset)*amp+(canvas.height-fillHeight);
+      if(x===0) ctx.moveTo(x,y);
+      else ctx.lineTo(x,y);
+    }
+    ctx.lineTo(canvas.width,canvas.height);
+    ctx.lineTo(0,canvas.height);
+    ctx.closePath();
+    ctx.fillStyle=color;
+    ctx.fill();
+  }
+  drawWave(waveOffset1,6,'#5eead4');
+  drawWave(waveOffset2,4,'rgba(124,58,237,0.5)');
+  drawWave(waveOffset3,2,'rgba(94,234,212,0.2)');
+
+  waveOffset1+=0.05; waveOffset2+=0.07; waveOffset3+=0.09;
+
+  requestAnimationFrame(animate);
+}
+animate();
+</script>
+</body>
+</html>
